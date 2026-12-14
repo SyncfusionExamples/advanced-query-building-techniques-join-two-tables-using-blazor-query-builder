@@ -23,7 +23,7 @@
           <SfQueryBuilder @ref="QbObj" Separator="." TValue="Complex">
             <QueryBuilderEvents TValue="Complex"></QueryBuilderEvents>
             <QueryBuilderColumns>
-                <QueryBuilderColumn Field="@LeftTableName" Label="@LeftTableName" Type="ColumnType.Object">
+                <QueryBuilderColumn Field="LeftTable" Label="@LeftTableName" Type="ColumnType.Object">
                     <QueryBuilderColumns>
                        @foreach (CustomColumn column in LeftTableItems)
                        {
@@ -31,7 +31,7 @@
                        }
                     </QueryBuilderColumns>
                 </QueryBuilderColumn>
-                <QueryBuilderColumn Field="@RightTableName" Label="@RightTableName" Type="ColumnType.Object">
+                <QueryBuilderColumn Field="RightTable" Label="@RightTableName" Type="ColumnType.Object">
                     <QueryBuilderColumns>
                         @foreach (CustomColumn column in RightTableItems)
                         {
@@ -107,37 +107,40 @@
 </div>
 @code {
 
-    [Parameter]
-    public string LeftTableName { get; set; }
+    [Parameter, EditorRequired]
+    public string LeftTableName { get; set; } = string.Empty;
 
-    [Parameter]
-    public string RightTableName { get; set; }
+    [Parameter, EditorRequired]
+    public string RightTableName { get; set; } = string.Empty;
 
-    [Parameter]
-    public string LeftOperand { get; set; }
+    [Parameter, EditorRequired]
+    public string LeftOperand { get; set; } = string.Empty;
 
-    [Parameter]
-    public string RightOperand { get; set; }
+    [Parameter, EditorRequired]
+    public string RightOperand { get; set; } = string.Empty;
 
-    private List<CustomColumn>? LeftTableItems;
-    private List<CustomColumn>? RightTableItems;
+    private List<CustomColumn> LeftTableItems = new();
+    private List<CustomColumn> RightTableItems = new();
     private string[] leftSelectValue = new string[] { };
     private string[] rightSelectValue = new string[] { }; 
     private SfQueryBuilder<Complex>? QbObj;
     private string content = "";
-    private List<CustomField>? Joins;
+    private List<CustomField> Joins = new();
     private string queryContent = "";
+    private RuleModel? committedRules;
 
-    private List<CustomField>? Operators; 
+    private List<CustomField> Operators = new();
 
     private string joinType = ""; 
 
     private string selectOperator = "";
 
     private bool isOpen; 
+    private bool restoreRulesWhenOpened;
 
     private void queryBtnClick(MouseEventArgs e)
     {
+        restoreRulesWhenOpened = true;
         isOpen = true;
     }
 
@@ -145,22 +148,40 @@
     {
         isOpen = false;
         getQueryContent(true);
+        committedRules = QbObj == null ? null : cloneRuleModel(QbObj.GetRules());
         getContent();
     }
 
     private void cancelDialog(MouseEventArgs e)
     {
         isOpen = false;
-        getQueryContent(true);
-        getContent();
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!restoreRulesWhenOpened || QbObj == null)
+        {
+            return;
+        }
+
+        restoreRulesWhenOpened = false;
+        if (committedRules?.Rules == null || committedRules.Rules.Count == 0)
+        {
+            QbObj.Reset();
+            return;
+        }
+
+        QbObj.SetRules(
+            committedRules.Rules.Select(cloneRuleModel).ToList(),
+            committedRules.Condition ?? "and",
+            committedRules.Not,
+            committedRules.IsLocked);
     }
 
     protected override void OnInitialized()
     {
-        LeftTableItems = new List<CustomColumn>();
         PropertyInfo[] propInfoColl = typeof(LeftTable).GetProperties();
         LeftTableItems = GetColumnModel (propInfoColl, LeftTableItems);
-        RightTableItems = new List<CustomColumn>();
         propInfoColl = typeof(RightTable).GetProperties();
         RightTableItems = GetColumnModel (propInfoColl, RightTableItems);
 
@@ -177,10 +198,10 @@
       {
             new CustomField() { Id = "=", Text = "Equals to" },
             new CustomField() { Id = "<>", Text = "Does not equals to" },
-            new CustomField() { Id = "<", Text = "Is greater than" },
-            new CustomField() { Id = "<=", Text = "Is greater than or equal to" },
-            new CustomField() { Id = ">", Text = "Is less than" },
-            new CustomField() { Id = ">=", Text = "Is less than or equal to" }
+            new CustomField() { Id = "<", Text = "Is less than" },
+            new CustomField() { Id = "<=", Text = "Is less than or equal to" },
+            new CustomField() { Id = ">", Text = "Is greater than" },
+            new CustomField() { Id = ">=", Text = "Is greater than or equal to" }
       };
     }
 
@@ -216,9 +237,26 @@
      }
      else
      {
-        return " ";
+        return string.Empty;
      }
   } 
+
+    private static RuleModel cloneRuleModel(RuleModel rule)
+    {
+        return new RuleModel
+        {
+            Condition = rule.Condition,
+            Field = rule.Field,
+            IsLocked = rule.IsLocked,
+            Label = rule.Label,
+            Not = rule.Not,
+            Operator = rule.Operator,
+            RuleId = rule.RuleId,
+            Rules = rule.Rules?.Select(cloneRuleModel).ToList(),
+            Type = rule.Type,
+            Value = rule.Value
+        };
+    }
 
   private string getJoinContent() {
     string joinContent = LeftTableName + " " + joinType + " " + RightTableName + " ON (" +
@@ -302,7 +340,10 @@
         queryContent = getQueryContent();
         joinContent = getJoinContent();
         if (queryContent != "") {
-          content = selectContent + joinContent + ") WHERE(" + queryContent + ")";
+          string displayQueryContent = queryContent
+              .Replace("LeftTable.", LeftTableName + ".", StringComparison.Ordinal)
+              .Replace("RightTable.", RightTableName + ".", StringComparison.Ordinal);
+          content = selectContent + joinContent + ") WHERE(" + displayQueryContent + ")";
         } else {
           content = selectContent + joinContent + ')';
         }
