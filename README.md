@@ -20,7 +20,7 @@ This approach is useful in business applications where filtering requirements sp
 ## Prerequisites
 
 - Visual Studio 2022 or Visual Studio Code
-- .NET SDK compatible with the project's target framework
+- [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 
 ## How to Run the Project
 
@@ -32,7 +32,7 @@ This approach is useful in business applications where filtering requirements sp
    `SyncfusionBlazorApp.sln`
 
 3. Restore all NuGet packages.
-4. Set the startup project 
+4. Set `SyncfusionBlazorApp` as the startup project.
 5. Build the solution.
 6. Run the application using **Ctrl+F5**.
 7. Open the local URL displayed by the ASP.NET Core host after startup.
